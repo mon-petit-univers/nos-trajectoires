@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nos trajectoires</title>
+<meta name="claude:search" content="Livre illustré interactif qu'on feuillette en tournant les pages comme un vrai livre, avec ombre et son de page. Sommaire par chapitres, miniatures et une petite brique cachée à retrouver. Fond bleu nuit, pages crème aux ronds rouge, bleu et vert. Flipbook, roman graphique familial, PWA hors ligne.">
+<meta name="description" content="L'histoire de deux ronds qui aiment aussi compter jusqu'à trois.">
+<meta name="theme-color" content="#172038">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nos trajectoires">
+<style>
+:root{
+  --navy:#172038; --navy-2:#202b49; --cream:#f4f1ea; --ink:#1f2430;
+  --red:#d9503f; --blue:#2f6fb0; --green:#2e8f5a; --yellow:#f2b705;
+  --bar-h:64px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--navy);color:var(--cream);
+  font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body{background:
+  radial-gradient(ellipse at 50% 40%, #26325a 0%, var(--navy) 60%, #0e1426 100%)}
+
+/* ---------- scène ---------- */
+#stage{position:absolute;left:50%;top:calc(50% - var(--bar-h)/2 - 17px + env(safe-area-inset-top)/2);
+  transform:translate(-50%,-50%);transition:opacity .6s}
+#book{margin:0 auto}
+#book.closed-left{transform:translateX(-25%)}
+#book{transition:transform .7s cubic-bezier(.4,.1,.2,1)}
+.page{background:var(--cream);overflow:hidden}
+.page img{width:100%;height:100%;display:block;pointer-events:none;-webkit-user-drag:none}
+.stf__parent{filter:drop-shadow(0 18px 30px rgba(0,0,0,.45))}
+
+/* ---------- zones cliquables ---------- */
+.spot{position:absolute;border:0;background:transparent;cursor:pointer;border-radius:10px;z-index:5;
+  -webkit-tap-highlight-color:transparent}
+.spot:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.spot.found{animation:none}
+.spot.glow{background:radial-gradient(circle,rgba(242,183,5,.55) 0%,rgba(242,183,5,0) 70%);
+  animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.35)}}
+
+/* ---------- barre d'outils ---------- */
+#bar{position:fixed;left:0;right:0;bottom:0;height:calc(var(--bar-h) + env(safe-area-inset-bottom));
+  padding:0 16px env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .35s, opacity .35s}
+#bar.hidden{transform:translateY(100%);opacity:0}
+.btn{height:42px;min-width:42px;padding:0 12px;border-radius:21px;border:0;cursor:pointer;
+  background:rgba(255,255,255,.07);color:var(--cream);display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font:500 14px/1 inherit;font-family:inherit;transition:background .2s, transform .1s}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn:active{transform:scale(.94)}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn[disabled]{opacity:.3;pointer-events:none}
+#where{min-width:180px;max-width:42vw;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#where small{opacity:.55;font-weight:400}
+#where .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;max-width:100%}
+#brickBtn .brick{width:26px;height:16px}
+#brickBtn.found{background:rgba(242,183,5,.18)}
+.sep{width:1px;height:24px;background:rgba(255,255,255,.12);margin:0 4px}
+@media (max-width:560px){
+  #where{min-width:0;flex:0 1 auto;font-size:13px}
+  #where small{display:none}
+  .hide-sm{display:none}
+  .btn{padding:0 10px}
+}
+
+/* ---------- invitation d'ouverture ---------- */
+#hint{position:fixed;left:50%;bottom:calc(var(--bar-h) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  font-size:14px;opacity:.75;letter-spacing:.02em;pointer-events:none;transition:opacity .5s;white-space:nowrap}
+#hint.off{opacity:0}
+#hint span{display:inline-block;animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(6px)}}
+
+/* ---------- panneau sommaire ---------- */
+#panel{position:fixed;inset:0;z-index:50;display:flex;justify-content:flex-start;pointer-events:none}
+#panel .veil{position:absolute;inset:0;background:rgba(8,12,24,.55);opacity:0;transition:opacity .3s}
+#panel .sheet{position:relative;width:min(420px,92vw);height:100%;background:var(--cream);color:var(--ink);
+  transform:translateX(-100%);transition:transform .35s cubic-bezier(.3,.1,.2,1);overflow-y:auto;
+  padding:28px 22px calc(28px + env(safe-area-inset-bottom));box-shadow:8px 0 40px rgba(0,0,0,.3)}
+#panel.open{pointer-events:auto}
+#panel.open .veil{opacity:1}
+#panel.open .sheet{transform:none}
+.sheet h2{font-size:26px;font-weight:800;letter-spacing:-.01em;margin-bottom:4px}
+.sheet .sub{font-size:13px;opacity:.6;margin-bottom:22px}
+.chap{margin-bottom:20px}
+.chap-h{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 12px;border-radius:12px;background:var(--navy);color:var(--cream)}
+.chap-h b{color:var(--yellow);font-size:20px;min-width:34px;text-align:center}
+.chap-h span{font-weight:700}
+.chap ul{list-style:none;margin:6px 0 0 0}
+.chap li{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:14px}
+.chap li:hover,.chap li.cur{background:rgba(23,32,56,.08)}
+.chap li img{width:38px;height:53px;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.2);flex:none}
+.chap li .n{opacity:.45;font-variant-numeric:tabular-nums;min-width:22px}
+.close{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(23,32,56,.08);cursor:pointer;font-size:20px;color:var(--ink)}
+.grid-h{font-size:12px;text-transform:uppercase;letter-spacing:.12em;opacity:.5;margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid img{width:100%;border-radius:3px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18);transition:transform .15s}
+.grid img:hover{transform:translateY(-2px)}
+.grid img.cur{outline:3px solid var(--yellow);outline-offset:1px}
+
+/* ---------- bulle / toast ---------- */
+#toast{position:fixed;left:50%;top:calc(18px + env(safe-area-inset-top));transform:translate(-50%,-160%);visibility:hidden;z-index:60;
+  background:var(--cream);color:var(--ink);border-radius:16px;padding:12px 16px;max-width:min(92vw,440px);
+  box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.4;
+  transition:transform .45s cubic-bezier(.3,1.4,.5,1),visibility 0s .45s}
+#toast.show{transform:translate(-50%,0);visibility:visible;transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+#toast button{border:0;background:var(--navy);color:var(--cream);border-radius:12px;padding:8px 12px;font:600 13px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+#toast button.ghost{background:transparent;color:var(--ink);opacity:.6}
+
+/* ---------- célébration ---------- */
+#party{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .4s}
+#party.show{opacity:1;pointer-events:auto}
+#party .veil{position:absolute;inset:0;background:rgba(8,12,24,.6)}
+#party .card{position:relative;background:var(--cream);color:var(--ink);border-radius:24px;padding:34px 30px 26px;text-align:center;
+  width:min(360px,88vw);box-shadow:0 30px 60px rgba(0,0,0,.4);transform:scale(.7);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+#party.show .card{transform:scale(1)}
+#party .card .brick{width:120px;height:74px;margin:0 auto 14px;display:block;animation:hop 1s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-8px) rotate(-4deg)}}
+#party h3{font-size:24px;font-weight:800;margin-bottom:8px}
+#party p{font-size:15px;opacity:.75;margin-bottom:20px;line-height:1.5}
+#party .dots{display:flex;gap:8px;justify-content:center;margin-bottom:20px}
+#party .dots i{width:18px;height:18px;border-radius:50%;display:block}
+#party button{border:0;background:var(--navy);color:var(--cream);border-radius:14px;padding:12px 22px;font:600 15px inherit;font-family:inherit;cursor:pointer}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:80}
+
+/* ---------- écran de chargement ---------- */
+#loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:90;background:var(--navy);transition:opacity .6s}
+#loader.done{opacity:0;pointer-events:none}
+#loader .balls{display:flex;gap:10px}
+#loader .balls i{width:16px;height:16px;border-radius:50%;animation:bounce 1s ease-in-out infinite}
+#loader .balls i:nth-child(2){animation-delay:.15s}
+#loader .balls i:nth-child(3){animation-delay:.3s}
+@keyframes bounce{50%{transform:translateY(-12px)}}
+#loader p{font-size:13px;opacity:.6;letter-spacing:.04em}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="balls"><i style="background:var(--red)"></i><i style="background:var(--blue)"></i><i style="background:var(--green)"></i></div>
+  <p id="loadTxt">Préparation du livre…</p>
+</div>
+
+<div id="stage"><div id="book"></div></div>
+
+<div id="hint">Touchez le coin de la page pour l'ouvrir <span>→</span></div>
+
+<nav id="bar" aria-label="Navigation du livre">
+  <button class="btn" id="tocBtn" title="Sommaire (S)" aria-label="Sommaire">
+    <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="hide-sm">Sommaire</span>
+  </button>
+  <span class="sep hide-sm"></span>
+  <button class="btn" id="prevBtn" title="Page précédente (←)" aria-label="Page précédente">
+    <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <button class="btn" id="where" title="Ouvrir le sommaire">Couverture</button>
+  <button class="btn" id="nextBtn" title="Page suivante (→)" aria-label="Page suivante">
+    <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  <span class="sep hide-sm"></span>
+  <button class="btn" id="brickBtn" title="La petite brique" aria-label="La petite brique">
+    <svg class="brick" viewBox="0 0 52 32"><g id="brickIco"></g></svg>
+  </button>
+  <button class="btn" id="soundBtn" title="Son des pages (M)" aria-label="Son des pages">
+    <svg viewBox="0 0 24 24" id="soundIco"></svg>
+  </button>
+  <button class="btn hide-sm" id="fsBtn" title="Plein écran (F)" aria-label="Plein écran">
+    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+</nav>
+
+<div id="panel" aria-hidden="true">
+  <div class="veil"></div>
+  <aside class="sheet" role="dialog" aria-label="Sommaire">
+    <button class="close" aria-label="Fermer">×</button>
+    <h2>Nos trajectoires</h2>
+    <p class="sub">Touchez une histoire pour y aller.</p>
+    <div id="toc"></div>
+    <div class="grid-h">Toutes les pages</div>
+    <div class="grid" id="grid"></div>
+  </aside>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="party" aria-live="polite">
+  <div class="veil"></div>
+  <div class="card">
+    <svg class="brick" viewBox="0 0 52 32"><g class="brickBig"></g></svg>
+    <h3>Bravo Alixe&nbsp;!</h3>
+    <p>Tu as trouvé la petite brique&nbsp;!<br>Elle t'attendait sur le chemin de l'école.</p>
+    <div class="dots"><i style="background:var(--red)"></i><i style="background:var(--blue)"></i><i style="background:var(--green)"></i></div>
+    <button id="partyClose">Continuer l'histoire</button>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+
+<script src="page-flip.browser.js"></script>
+<script>
+(() => {
+"use strict";
+
+/* ================= Données du livre ================= */
+const N = 46;                       // nombre de pages
+const RATIO = 1100 / 1544;          // largeur / hauteur d'une page
+const BLANK = [1, 17, 39, 40, 41, 42, 44]; // pages vierges, masquées en lecture page par page
+const BRICK_PAGE = 13;              // « 7. Tous les matins »
+const INTRO_PAGE = 2;               // page qui annonce la chasse
+
+// Zones cliquables, en % de la page
+const SPOTS = {
+  [BRICK_PAGE]: { x: 15.8, y: 79.8, w: 11, h: 7.5, kind: "brick", label: "Une petite brique jaune" },
+  [INTRO_PAGE]: { x: 50.1, y: 66.4, w: 12, h: 6.5, kind: "intro", label: "La petite brique à trouver" }
+};
+
+const CHAPTERS = [
+  { n: "I",   title: "La rencontre",  page: 2, stories: [
+    [1, "Deux salles, un couloir", 3], [2, "Les afterworks", 4], [3, "À deux, puis à trois", 6],
+    [4, "Wolfisheim", 7], [5, "Le rêve", 8]]},
+  { n: "II",  title: "À trois",       page: 10, stories: [
+    [6, "Le grand déménagement", 11], [7, "Tous les matins", 13], [8, "Notice : aller à l'école", 14],
+    [9, "L'atelier", 15], [10, "L'appartement mouvant", 16]]},
+  { n: "III", title: "Les aventures", page: 18, stories: [
+    [11, "Le Grau-du-Roi", 19], [12, "L'Allemagne à vélo", 21], [13, "Sur la route", 22],
+    [14, "Les expositions", 24], [15, "Au cinéma", 25], [16, "À table", 26], [17, "Berlin", 27],
+    [18, "Les briques", 28], [19, "Et la suite", 29], [20, "Les Alpagas Bleus", 30],
+    [21, "3, 2, 1 express", 32], [22, "Le jeu de l'oie", 33], [23, "La boîte à souvenirs", 34],
+    [24, "Zoom arrière", 35]]},
+  { n: "IV",  title: "La suite",      page: 36, stories: [[25, "Et maintenant ?", 37]]}
+];
+
+const pad = i => String(i).padStart(2, "0");
+const pageSrc = i => `pages/p${pad(i)}.webp`;
+const thumbSrc = i => `thumbs/p${pad(i)}.webp`;
+
+/* ================= Stockage (tolérant) ================= */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("nt:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("nt:" + k, JSON.stringify(v)); } catch {} }
+};
+let soundOn = store.get("sound", true);
+let brickFound = store.get("brick", false);
+const savedPage = store.get("page", 0);
+
+/* ================= Brique SVG ================= */
+function brickSVG(fill, stroke) {
+  return `<rect x="3" y="11" width="46" height="18" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+          <rect x="9" y="4" width="12" height="8" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+          <rect x="31" y="4" width="12" height="8" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
+}
+function paintBrick() {
+  document.getElementById("brickIco").innerHTML = brickFound
+    ? brickSVG("#f2b705", "#1f2430") : brickSVG("none", "rgba(244,241,234,.55)");
+  document.getElementById("brickBtn").classList.toggle("found", brickFound);
+  document.getElementById("brickBtn").title = brickFound ? "Petite brique trouvée !" : "La petite brique : pas encore trouvée";
+}
+document.querySelector(".brickBig").innerHTML = brickSVG("#f2b705", "#1f2430");
+
+/* ================= Son de page (synthétisé, hors ligne) ================= */
+let actx = null;
+function flipSound() {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const dur = 0.42, sr = actx.sampleRate, len = Math.floor(sr * dur);
+    const buf = actx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 1.6) * (1 - t * 0.5);
+      d[i] = (Math.random() * 2 - 1) * env * (0.6 + 0.4 * Math.random());
+    }
+    const src = actx.createBufferSource(); src.buffer = buf;
+    const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(900, actx.currentTime);
+    bp.frequency.exponentialRampToValueAtTime(3800, actx.currentTime + dur * 0.8);
+    const hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 400;
+    const g = actx.createGain(); g.gain.value = 0.22;
+    src.connect(bp).connect(hp).connect(g).connect(actx.destination);
+    src.start();
+  } catch {}
+}
+function chime() {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.11;
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.65);
+    });
+  } catch {}
+}
+function paintSound() {
+  document.getElementById("soundIco").innerHTML = soundOn
+    ? '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'
+    : '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/>';
+}
+
+/* ================= Mise en page ================= */
+const stage = document.getElementById("stage");
+const bookEl = document.getElementById("book");
+
+function layout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const barH = 64, margin = vw < 600 ? 12 : 28;
+  const availH = vh - barH - 34 - margin * 2;   // 34 px : place de l'invitation sous le livre
+  const byH = availH * RATIO;
+  const two = Math.min((vw - margin * 2) / 2, byH);
+  const one = Math.min(vw - margin * 2, byH);
+  const landscape = two >= one * 0.75;
+  return { landscape, pageW: Math.floor(landscape ? two : one) };
+}
+let L = layout();
+// ordre des pages affichées (indices d'origine du PDF)
+const ORDER = Array.from({ length: N }, (_, i) => i).filter(i => L.landscape || !BLANK.includes(i));
+const LAST = ORDER.length - 1;
+const HARD = L.landscape ? [0, 1, N - 2, N - 1] : [0, N - 1];
+const toPos = orig => { const p = ORDER.findIndex(o => o >= orig); return p < 0 ? LAST : p; };
+const curOrig = () => ORDER[flip.getCurrentPageIndex()];
+
+function buildPages() {
+  const frag = document.createDocumentFragment();
+  for (const i of ORDER) {
+    const p = document.createElement("div");
+    p.className = "page";
+    if (HARD.includes(i)) p.dataset.density = "hard";
+    const img = document.createElement("img");
+    img.src = pageSrc(i); img.alt = `Page ${i + 1}`; img.decoding = "async"; img.draggable = false;
+    p.appendChild(img);
+    const s = SPOTS[i];
+    if (s && !(s.kind === "brick" && brickFound)) {
+      const b = document.createElement("button");
+      b.className = "spot"; b.dataset.kind = s.kind; b.setAttribute("aria-label", s.label);
+      b.style.cssText = `left:${s.x - s.w / 2}%;top:${s.y - s.h / 2}%;width:${s.w}%;height:${s.h}%`;
+      p.appendChild(b);
+    }
+    frag.appendChild(p);
+  }
+  bookEl.appendChild(frag);
+}
+
+/* ================= Préchargement ================= */
+function preload() {
+  let done = 0;
+  const txt = document.getElementById("loadTxt");
+  return Promise.all(ORDER.map(i => new Promise(res => {
+    const im = new Image();
+    im.onload = im.onerror = () => { done++; txt.textContent = `Préparation du livre… ${Math.round(done / ORDER.length * 100)} %`; res(); };
+    im.src = pageSrc(i);
+  })));
+}
+
+/* ================= Livre ================= */
+let flip;
+function initBook() {
+  stage.style.width = (L.landscape ? L.pageW * 2 : L.pageW) + "px";
+  buildPages();
+  flip = new St.PageFlip(bookEl, {
+    width: 1100, height: 1544, size: "stretch",
+    minWidth: L.landscape ? 120 : L.pageW, maxWidth: 1100,
+    minHeight: 160, maxHeight: 1544,
+    showCover: true, usePortrait: true, autoSize: true,
+    maxShadowOpacity: 0.45, flippingTime: 850,
+    mobileScrollSupport: false, swipeDistance: 25,
+    clickEventForward: true, showPageCorners: true
+  });
+  flip.loadFromHTML(bookEl.querySelectorAll(".page"));
+  flip.on("flip", e => onPage(e.data, true));
+  flip.on("changeState", e => { if (e.data === "flipping" || e.data === "user_fold") hideHint(); });
+  onPage(0, false);
+}
+
+// recalcule à la volée ; recharge seulement si on passe de 1 à 2 pages (ou l'inverse)
+let rT;
+window.addEventListener("resize", () => {
+  clearTimeout(rT);
+  rT = setTimeout(() => {
+    const nl = layout();
+    if (nl.landscape !== L.landscape) { store.set("page", curOrig()); store.set("resumeNow", true); location.reload(); return; }
+    L = nl; stage.style.width = (L.landscape ? L.pageW * 2 : L.pageW) + "px";
+    flip.update && flip.update();
+  }, 150);
+});
+
+/* ================= Position courante ================= */
+function locate(i) {
+  if (i === 0) return { label: "Couverture" };
+  if (i === N - 1) return { label: "Quatrième de couverture" };
+  let chap = null, story = null;
+  for (const c of CHAPTERS) {
+    if (i >= c.page) { chap = c; story = null; }
+    for (const s of c.stories) if (i >= s[2]) story = s;
+  }
+  if (!chap) return { label: "Ouverture" };
+  if (i >= N - 7) return { label: "Fin" };
+  if (i === chap.page) return { label: `Chapitre ${chap.n}`, sub: chap.title };
+  return { label: story ? `${story[0]}. ${story[1]}` : chap.title, sub: `Ch. ${chap.n}` };
+}
+
+let lastPage = -1, seenEnd = false;
+function onPage(pos, user) {
+  if (user && pos !== lastPage) flipSound();
+  lastPage = pos;
+  const i = ORDER[pos];
+  const loc = locate(i);
+  document.getElementById("where").innerHTML = `<span class="lbl">${loc.label}${loc.sub ? `&nbsp;<small>· ${loc.sub}</small>` : ""}</span>`;
+  document.getElementById("prevBtn").disabled = pos === 0;
+  document.getElementById("nextBtn").disabled = pos >= LAST;
+  if (i > 0) store.set("page", i);
+  markCurrent(i);
+
+  // effet de livre fermé en mode double page
+  if (L.landscape) {
+    bookEl.style.transform = pos === 0 ? "translateX(-25%)" : (pos === LAST ? "translateX(25%)" : "none");
+  }
+  // la brique scintille doucement si on revient chercher avec l'indice demandé
+  // indice en fin de livre
+  if (i >= N - 3 && !brickFound && !seenEnd) {
+    seenEnd = true;
+    setTimeout(() => toast("Tu n'as pas encore trouvé la petite brique ? Elle se cache un matin, sur le chemin de l'école…",
+      [["Me montrer", () => { hintMode = true; goTo(BRICK_PAGE); }], ["Plus tard", null]]), 900);
+  }
+  if (pos >= LAST && brickFound) setTimeout(() => toast("Fin. On continue&nbsp;?", [["Recommencer", () => goTo(0)]]), 1200);
+}
+
+let hintMode = false;
+function goTo(orig) {
+  closePanel();
+  const i = toPos(orig);
+  const cur = flip.getCurrentPageIndex();
+  if (i === cur) return;
+  if (Math.abs(i - cur) <= 2) flip.flip(i, "bottom");
+  else { flip.turnToPage(i); onPage(flip.getCurrentPageIndex(), true); }
+  if (hintMode) setTimeout(() => {
+    document.querySelectorAll('.spot[data-kind="brick"]').forEach(b => b.classList.add("glow"));
+  }, 400);
+}
+
+/* ================= Clics sur les zones ================= */
+bookEl.addEventListener("click", e => {
+  const b = e.target.closest(".spot");
+  if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.kind === "intro") {
+    toast(brickFound
+      ? "Celle-ci, c'est le modèle. Toi, tu as déjà trouvé la vraie&nbsp;!"
+      : "Celle-ci, c'est le modèle&nbsp;! La vraie petite brique se cache plus loin dans le livre. Ouvre l'œil…");
+  } else if (b.dataset.kind === "brick" && !brickFound) {
+    brickFound = true; store.set("brick", true); paintBrick();
+    document.querySelectorAll('.spot[data-kind="brick"]').forEach(s => s.remove());
+    celebrate();
+  }
+}, true);
+
+/* ================= Célébration ================= */
+const party = document.getElementById("party");
+function celebrate() {
+  chime();
+  party.classList.add("show");
+  confetti();
+}
+document.getElementById("partyClose").onclick = () => party.classList.remove("show");
+party.querySelector(".veil").onclick = () => party.classList.remove("show");
+
+function confetti() {
+  const c = document.getElementById("confetti"), ctx = c.getContext("2d");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; ctx.scale(dpr, dpr);
+  const cols = ["#d9503f", "#2f6fb0", "#2e8f5a", "#f2b705", "#f4f1ea"];
+  const P = Array.from({ length: 140 }, () => ({
+    x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight / 2,
+    vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
+    r: 4 + Math.random() * 6, c: cols[Math.random() * cols.length | 0],
+    round: Math.random() < .6, a: Math.random() * 6, va: (Math.random() - .5) * .3
+  }));
+  let t = 0;
+  (function step() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    P.forEach(p => {
+      p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.r / 1.4, 0, 7); ctx.fill(); }
+      else ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
+      ctx.restore();
+    });
+    if (++t < 200) requestAnimationFrame(step); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+  })();
+}
+
+/* ================= Sommaire ================= */
+const panel = document.getElementById("panel");
+function buildToc() {
+  const toc = document.getElementById("toc");
+  toc.innerHTML = CHAPTERS.map(c => `
+    <div class="chap">
+      <div class="chap-h" data-go="${c.page}"><b>${c.n}</b><span>${c.title}</span></div>
+      <ul>${c.stories.map(s => `<li data-go="${s[2]}"><span class="n">${s[0]}</span><img src="${thumbSrc(s[2])}" alt="" loading="lazy"><span>${s[1]}</span></li>`).join("")}</ul>
+    </div>`).join("");
+  document.getElementById("grid").innerHTML =
+    ORDER.map(i => `<img src="${thumbSrc(i)}" data-go="${i}" alt="Page ${i + 1}" loading="lazy">`).join("");
+  panel.addEventListener("click", e => {
+    const t = e.target.closest("[data-go]");
+    if (t) goTo(+t.dataset.go);
+  });
+}
+function markCurrent(i) {
+  document.querySelectorAll("#grid img").forEach(im => im.classList.toggle("cur", +im.dataset.go === i || (L.landscape && i > 0 && +im.dataset.go === (i % 2 ? i + 1 : i - 1) && i < N - 1)));
+  let best = null;
+  document.querySelectorAll(".chap li").forEach(li => { li.classList.remove("cur"); if (+li.dataset.go <= i) best = li; });
+  if (best && i < N - 7) best.classList.add("cur");
+}
+function openPanel() { panel.classList.add("open"); panel.setAttribute("aria-hidden", "false"); }
+function closePanel() { panel.classList.remove("open"); panel.setAttribute("aria-hidden", "true"); }
+panel.querySelector(".veil").onclick = closePanel;
+panel.querySelector(".close").onclick = closePanel;
+
+/* ================= Toast ================= */
+const toastEl = document.getElementById("toast");
+let toastT;
+function toast(msg, actions = []) {
+  clearTimeout(toastT);
+  toastEl.innerHTML = `<span>${msg}</span>`;
+  actions.forEach(([label, fn], k) => {
+    const b = document.createElement("button");
+    b.textContent = label; if (k > 0) b.className = "ghost";
+    b.onclick = () => { toastEl.classList.remove("show"); fn && fn(); };
+    toastEl.appendChild(b);
+  });
+  toastEl.classList.add("show");
+  toastT = setTimeout(() => toastEl.classList.remove("show"), actions.length ? 9000 : 4500);
+}
+
+/* ================= Indice d'ouverture ================= */
+const hintEl = document.getElementById("hint");
+function hideHint() { hintEl.classList.add("off"); }
+
+/* ================= Boutons & clavier ================= */
+document.getElementById("prevBtn").onclick = () => flip.flipPrev("bottom");
+document.getElementById("nextBtn").onclick = () => { hideHint(); flip.flipNext("bottom"); };
+document.getElementById("tocBtn").onclick = openPanel;
+document.getElementById("where").onclick = openPanel;
+document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; store.set("sound", soundOn); paintSound(); if (soundOn) flipSound(); };
+document.getElementById("brickBtn").onclick = () => {
+  if (brickFound) toast("Petite brique trouvée&nbsp;! Bravo&nbsp;🎉", [["Revoir la fête", celebrate], ["Rejouer", () => {
+    brickFound = false; store.set("brick", false); store.set("page", curOrig()); location.reload();
+  }]]);
+  else toast("Une petite brique jaune se cache dans le livre. Sauras-tu la trouver&nbsp;?", [["Un indice", () =>
+    toast("Elle se cache dans le chapitre II, sur le trajet du matin…", [["Me montrer", () => { hintMode = true; goTo(BRICK_PAGE); }]])]]);
+};
+const fsBtn = document.getElementById("fsBtn");
+if (!document.fullscreenEnabled) fsBtn.style.display = "none";
+fsBtn.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+
+document.addEventListener("keydown", e => {
+  if (party.classList.contains("show")) { if (e.key === "Escape" || e.key === "Enter") party.classList.remove("show"); return; }
+  if (e.key === "Escape") return closePanel();
+  if (panel.classList.contains("open")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); hideHint(); flip.flipNext("bottom"); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); flip.flipPrev("bottom"); }
+  else if (e.key === "Home") goTo(0);
+  else if (e.key === "End") goTo(N - 1);
+  else if (e.key.toLowerCase() === "s") openPanel();
+  else if (e.key.toLowerCase() === "m") document.getElementById("soundBtn").click();
+  else if (e.key.toLowerCase() === "f") fsBtn.click();
+});
+// molette : une page à la fois
+let wheelLock = 0;
+window.addEventListener("wheel", e => {
+  if (panel.classList.contains("open") || Date.now() < wheelLock || Math.abs(e.deltaY) < 20) return;
+  wheelLock = Date.now() + 700;
+  e.deltaY > 0 ? (hideHint(), flip.flipNext("bottom")) : flip.flipPrev("bottom");
+}, { passive: true });
+
+/* ================= Démarrage ================= */
+paintBrick(); paintSound(); buildToc();
+preload().then(() => {
+  initBook();
+  document.getElementById("loader").classList.add("done");
+  if (store.get("resumeNow", false)) {
+    store.set("resumeNow", false);
+    flip.turnToPage(toPos(savedPage)); onPage(flip.getCurrentPageIndex(), false); hideHint();
+  } else if (savedPage > 2 && savedPage < N - 1) {
+    setTimeout(() => toast(`Reprendre la lecture là où vous l'aviez laissée&nbsp;?`,
+      [["Reprendre", () => { flip.turnToPage(toPos(savedPage)); onPage(flip.getCurrentPageIndex(), true); hideHint(); }], ["Non", null]]), 700);
+  }
+});
+
+/* ================= Hors ligne ================= */
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+})();
+</script>
+</body>
+</html>
