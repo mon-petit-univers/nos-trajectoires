@@ -98,6 +98,8 @@ body{background:
 .chap li img{width:38px;height:53px;border-radius:3px;box-shadow:0 1px 4px rgba(0,0,0,.2);flex:none}
 .chap li .n{opacity:.45;font-variant-numeric:tabular-nums;min-width:22px}
 .close{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(23,32,56,.08);cursor:pointer;font-size:20px;color:var(--ink)}
+.sound-row{display:none;width:100%;margin:-8px 0 18px;padding:10px 12px;border-radius:12px;border:0;background:rgba(23,32,56,.07);color:var(--ink);font:500 14px inherit;font-family:inherit;text-align:left;cursor:pointer}
+@media (max-width:560px){.sound-row{display:block}}
 .grid-h{font-size:12px;text-transform:uppercase;letter-spacing:.12em;opacity:.5;margin:26px 0 10px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .grid img{width:100%;border-radius:3px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18);transition:transform .15s}
@@ -128,6 +130,21 @@ body{background:
 #party .dots i{width:18px;height:18px;border-radius:50%;display:block}
 #party button{border:0;background:var(--navy);color:var(--cream);border-radius:14px;padding:12px 22px;font:600 15px inherit;font-family:inherit;cursor:pointer}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:80}
+
+/* ---------- loupe ---------- */
+#zoom{position:fixed;inset:0;z-index:65;background:#0c1122;display:none;touch-action:none;overflow:hidden}
+#zoom.open{display:block;animation:zin .25s ease-out}
+@keyframes zin{from{opacity:0}}
+#zcontent{position:absolute;left:0;top:0;display:flex;transform-origin:0 0;cursor:grab;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+#zcontent.drag{cursor:grabbing}
+#zcontent img{display:block;height:100%;width:auto;pointer-events:none;-webkit-user-drag:none;background:var(--cream)}
+.zbar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;
+  background:rgba(23,32,56,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:6px;border-radius:26px}
+.zbar .btn{background:rgba(255,255,255,.08)}
+#zpct{min-width:64px;font-variant-numeric:tabular-nums}
+#zclose{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:46px;height:46px;border-radius:50%;border:0;
+  background:rgba(255,255,255,.12);color:var(--cream);font-size:26px;cursor:pointer}
+#zhelp{position:absolute;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:13px;background:rgba(23,32,56,.85);padding:6px 12px;border-radius:14px;opacity:.6;white-space:nowrap;transition:opacity .6s;pointer-events:none}
 
 /* ---------- écran de chargement ---------- */
 #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:90;background:var(--navy);transition:opacity .6s}
@@ -167,7 +184,10 @@ body{background:
   <button class="btn" id="brickBtn" title="La petite brique" aria-label="La petite brique">
     <svg class="brick" viewBox="0 0 52 32"><g id="brickIco"></g></svg>
   </button>
-  <button class="btn" id="soundBtn" title="Son des pages (M)" aria-label="Son des pages">
+  <button class="btn" id="zoomBtn" title="Loupe (Z)" aria-label="Zoomer sur la page">
+    <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg>
+  </button>
+  <button class="btn hide-sm" id="soundBtn" title="Son des pages (M)" aria-label="Son des pages">
     <svg viewBox="0 0 24 24" id="soundIco"></svg>
   </button>
   <button class="btn hide-sm" id="fsBtn" title="Plein écran (F)" aria-label="Plein écran">
@@ -181,6 +201,7 @@ body{background:
     <button class="close" aria-label="Fermer">×</button>
     <h2>Nos trajectoires</h2>
     <p class="sub">Touchez une histoire pour y aller.</p>
+    <button id="soundRow" class="sound-row"></button>
     <div id="toc"></div>
     <div class="grid-h">Toutes les pages</div>
     <div class="grid" id="grid"></div>
@@ -197,6 +218,18 @@ body{background:
     <p>Tu as trouvé la petite brique&nbsp;!<br>Elle t'attendait sur le chemin de l'école.</p>
     <div class="dots"><i style="background:var(--red)"></i><i style="background:var(--blue)"></i><i style="background:var(--green)"></i></div>
     <button id="partyClose">Continuer l'histoire</button>
+  </div>
+</div>
+<div id="zoom" aria-hidden="true" role="dialog" aria-label="Loupe">
+  <div id="zcontent"></div>
+  <div id="zhelp">Pincez, faites défiler ou touchez deux fois pour zoomer</div>
+  <button id="zclose" aria-label="Fermer la loupe">×</button>
+  <div class="zbar">
+    <button class="btn" id="zprev" aria-label="Page précédente"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="btn" id="zout" aria-label="Dézoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="btn" id="zpct" aria-label="Taille réelle">100 %</button>
+    <button class="btn" id="zin" aria-label="Zoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+    <button class="btn" id="znext" aria-label="Page suivante"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div>
 <canvas id="confetti"></canvas>
@@ -300,6 +333,8 @@ function chime() {
   } catch {}
 }
 function paintSound() {
+  const row = document.getElementById("soundRow");
+  if (row) row.textContent = soundOn ? "🔊 Son des pages : activé" : "🔇 Son des pages : coupé";
   document.getElementById("soundIco").innerHTML = soundOn
     ? '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'
     : '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/>';
@@ -323,7 +358,6 @@ let L = layout();
 // ordre des pages affichées (indices d'origine du PDF)
 const ORDER = Array.from({ length: N }, (_, i) => i).filter(i => L.landscape || !BLANK.includes(i));
 const LAST = ORDER.length - 1;
-const HARD = L.landscape ? [0, 1, N - 2, N - 1] : [0, N - 1];
 const toPos = orig => { const p = ORDER.findIndex(o => o >= orig); return p < 0 ? LAST : p; };
 const curOrig = () => ORDER[flip.getCurrentPageIndex()];
 
@@ -332,7 +366,7 @@ function buildPages() {
   for (const i of ORDER) {
     const p = document.createElement("div");
     p.className = "page";
-    if (HARD.includes(i)) p.dataset.density = "hard";
+    p.dataset.density = "hard";   // toutes les pages tournent comme la couverture
     const img = document.createElement("img");
     img.src = pageSrc(i); img.alt = `Page ${i + 1}`; img.decoding = "async"; img.draggable = false;
     p.appendChild(img);
@@ -369,7 +403,7 @@ function initBook() {
     minWidth: L.landscape ? 120 : L.pageW, maxWidth: 1100,
     minHeight: 160, maxHeight: 1544,
     showCover: true, usePortrait: true, autoSize: true,
-    maxShadowOpacity: 0.45, flippingTime: 850,
+    maxShadowOpacity: 0.35, flippingTime: 750,
     mobileScrollSupport: false, swipeDistance: 25,
     clickEventForward: true, showPageCorners: true
   });
@@ -548,6 +582,7 @@ document.getElementById("prevBtn").onclick = () => flip.flipPrev("bottom");
 document.getElementById("nextBtn").onclick = () => { hideHint(); flip.flipNext("bottom"); };
 document.getElementById("tocBtn").onclick = openPanel;
 document.getElementById("where").onclick = openPanel;
+document.getElementById("soundRow").onclick = () => document.getElementById("soundBtn").click();
 document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; store.set("sound", soundOn); paintSound(); if (soundOn) flipSound(); };
 document.getElementById("brickBtn").onclick = () => {
   if (brickFound) toast("Petite brique trouvée&nbsp;! Bravo&nbsp;🎉", [["Revoir la fête", celebrate], ["Rejouer", () => {
@@ -558,11 +593,20 @@ document.getElementById("brickBtn").onclick = () => {
 };
 const fsBtn = document.getElementById("fsBtn");
 if (!document.fullscreenEnabled) fsBtn.style.display = "none";
+// (raccourci Z : loupe)
 fsBtn.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 
 document.addEventListener("keydown", e => {
   if (party.classList.contains("show")) { if (e.key === "Escape" || e.key === "Enter") party.classList.remove("show"); return; }
+  if (zoomEl.classList.contains("open")) {
+    if (e.key === "Escape" || e.key.toLowerCase() === "z") closeZoom();
+    else if (e.key === "ArrowRight") zStep(1); else if (e.key === "ArrowLeft") zStep(-1);
+    else if (e.key === "+" || e.key === "=") zBy(1.4); else if (e.key === "-") zBy(1 / 1.4);
+    else if (e.key === "0") zReset();
+    return;
+  }
   if (e.key === "Escape") return closePanel();
+  if (e.key.toLowerCase() === "z") return openZoom();
   if (panel.classList.contains("open")) return;
   if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); hideHint(); flip.flipNext("bottom"); }
   else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); flip.flipPrev("bottom"); }
@@ -575,10 +619,141 @@ document.addEventListener("keydown", e => {
 // molette : une page à la fois
 let wheelLock = 0;
 window.addEventListener("wheel", e => {
+  if (zoomEl.classList.contains("open")) return;
+  if (e.ctrlKey) return;   // pincement sur pavé tactile : géré par la loupe
   if (panel.classList.contains("open") || Date.now() < wheelLock || Math.abs(e.deltaY) < 20) return;
   wheelLock = Date.now() + 700;
   e.deltaY > 0 ? (hideHint(), flip.flipNext("bottom")) : flip.flipPrev("bottom");
 }, { passive: true });
+
+/* ================= Loupe ================= */
+const zoomEl = document.getElementById("zoom"), zc = document.getElementById("zcontent");
+const hdSrc = i => `pages-hd/p${pad(i)}.webp`;
+let zs = 1, ztx = 0, zty = 0, zBase = { l: 0, t: 0, w: 0, h: 0 }, zMax = 5;
+
+function spreadAt(pos) {
+  if (!L.landscape || pos === 0 || pos === LAST) return [pos];
+  const left = pos % 2 ? pos : pos - 1;
+  return [left, left + 1];
+}
+function zLoad() {
+  const pos = flip.getCurrentPageIndex();
+  zc.innerHTML = "";
+  spreadAt(pos).forEach(p => {
+    const orig = ORDER[p], im = new Image();
+    im.src = pageSrc(orig); im.alt = `Page ${orig + 1}`; im.draggable = false;
+    const hd = new Image(); hd.onload = () => { im.src = hd.src; }; hd.src = hdSrc(orig);
+    zc.appendChild(im);
+  });
+  document.getElementById("zprev").disabled = pos === 0;
+  document.getElementById("znext").disabled = spreadAt(pos).includes(LAST);
+  zFit();
+}
+function zFit() {
+  const n = zc.children.length, vw = innerWidth, vh = innerHeight;
+  const padX = vw < 600 ? 8 : 40, padTop = vw < 600 ? 64 : 56, padBot = 84;
+  let h = vh - padTop - padBot, w = h * RATIO * n;
+  if (w > vw - padX * 2) { w = vw - padX * 2; h = w / (RATIO * n); }
+  zBase = { l: (vw - w) / 2, t: padTop + (vh - padTop - padBot - h) / 2, w, h };
+  zc.style.left = zBase.l + "px"; zc.style.top = zBase.t + "px";
+  zc.style.width = w + "px"; zc.style.height = h + "px";
+  zMax = Math.min(4, Math.max(2.5, 2200 * n / w));
+  zReset();
+}
+function zApply() {
+  const vw = innerWidth, vh = innerHeight, W = zBase.w * zs, H = zBase.h * zs;
+  ztx = W > vw ? Math.min(-zBase.l, Math.max(vw - zBase.l - W, ztx)) : (vw - W) / 2 - zBase.l;
+  zty = H > vh ? Math.min(-zBase.t, Math.max(vh - zBase.t - H, zty)) : (zs <= 1 ? 0 : (vh - H) / 2 - zBase.t);
+  zc.style.transform = `translate(${ztx}px,${zty}px) scale(${zs})`;
+  document.getElementById("zpct").textContent = Math.round(zs * 100) + " %";
+}
+function zAt(ns, px, py) {
+  ns = Math.min(zMax, Math.max(1, ns));
+  const cx = (px - zBase.l - ztx) / zs, cy = (py - zBase.t - zty) / zs;
+  zs = ns; ztx = px - zBase.l - cx * zs; zty = py - zBase.t - cy * zs; zApply();
+}
+function zBy(f) { zAt(zs * f, innerWidth / 2, innerHeight / 2); }
+function zReset() { zs = 1; ztx = 0; zty = 0; zApply(); }
+function openZoom() {
+  if (!flip) return;
+  closePanel(); hideHint();
+  zoomEl.classList.add("open"); zoomEl.setAttribute("aria-hidden", "false");
+  const help = document.getElementById("zhelp"); help.style.opacity = .6;
+  setTimeout(() => help.style.opacity = 0, 3500);
+  zLoad();
+}
+function closeZoom() { zoomEl.classList.remove("open"); zoomEl.setAttribute("aria-hidden", "true"); }
+function zStep(d) {
+  const pos = flip.getCurrentPageIndex();
+  let next = L.landscape ? (d > 0 ? (pos === 0 ? 1 : spreadAt(pos)[0] + 2) : spreadAt(pos)[0] - 2) : pos + d;
+  next = Math.max(0, Math.min(LAST, next));
+  if (next === pos) return;
+  flip.turnToPage(next); onPage(flip.getCurrentPageIndex(), true); zLoad();
+}
+document.getElementById("zoomBtn").onclick = openZoom;
+document.getElementById("zclose").onclick = closeZoom;
+document.getElementById("zin").onclick = () => zBy(1.5);
+document.getElementById("zout").onclick = () => zBy(1 / 1.5);
+document.getElementById("zpct").onclick = zReset;
+document.getElementById("zprev").onclick = () => zStep(-1);
+document.getElementById("znext").onclick = () => zStep(1);
+window.addEventListener("resize", () => { if (zoomEl.classList.contains("open")) zFit(); });
+
+// molette / pincement pavé tactile
+zoomEl.addEventListener("wheel", e => {
+  e.preventDefault();
+  zAt(zs * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
+}, { passive: false });
+
+// glisser, pincer, double toucher
+const ptrs = new Map(); let pinch = null, dragFrom = null, lastTap = 0, moved = false;
+zc.addEventListener("pointerdown", e => {
+  zc.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = false;
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: zs }; dragFrom = null;
+  } else { dragFrom = { x: e.clientX, y: e.clientY, tx: ztx, ty: zty }; zc.classList.add("drag"); }
+});
+zc.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    zAt(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); moved = true;
+  } else if (dragFrom) {
+    const dx = e.clientX - dragFrom.x, dy = e.clientY - dragFrom.y;
+    if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+    if (zs > 1) { ztx = dragFrom.tx + dx; zty = dragFrom.ty + dy; zApply(); }
+  }
+});
+function ptrEnd(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId); zc.classList.remove("drag");
+  if (ptrs.size < 2) pinch = null;
+  if (ptrs.size === 1) { const [p] = [...ptrs.values()]; dragFrom = { x: p.x, y: p.y, tx: ztx, ty: zty }; return; }
+  // en taille normale, un glissé horizontal change de page
+  if (zs === 1 && dragFrom && Math.abs(e.clientX - dragFrom.x) > 60 && Math.abs(e.clientY - dragFrom.y) < 80) {
+    zStep(e.clientX < dragFrom.x ? 1 : -1); dragFrom = null; return;
+  }
+  dragFrom = null;
+  if (!moved) {
+    const now = Date.now();
+    if (now - lastTap < 320) { zs > 1.05 ? zReset() : zAt(2.5, e.clientX, e.clientY); lastTap = 0; }
+    else lastTap = now;
+  }
+}
+zc.addEventListener("pointerup", ptrEnd);
+zc.addEventListener("pointercancel", ptrEnd);
+zoomEl.addEventListener("click", e => { if (e.target === zoomEl) closeZoom(); });
+
+// pincer le livre ou Ctrl + molette ouvre la loupe
+stage.addEventListener("touchstart", e => {
+  if (e.touches.length === 2) { e.stopPropagation(); e.preventDefault(); openZoom(); }
+}, { capture: true, passive: false });
+window.addEventListener("wheel", e => {
+  if (e.ctrlKey && !zoomEl.classList.contains("open")) { e.preventDefault(); openZoom(); }
+}, { passive: false });
 
 /* ================= Démarrage ================= */
 paintBrick(); paintSound(); buildToc();
